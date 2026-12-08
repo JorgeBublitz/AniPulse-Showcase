@@ -134,3 +134,15 @@ flowchart LR
 <div align="center">
   Desenvolvido por <a href="https://github.com/JorgeBublitz"><strong>Jorge Bublitz</strong></a>
 </div>
+
+---
+
+## Evidências Técnicas Auditáveis (ADRs & SQL RLS)
+
+Como o código-fonte completo do aplicativo móvel permanece privado para distribuição na Play Store, os principais artefatos arquiteturais e de segurança estão publicados neste repositório para revisão técnica:
+
+- [ADR-001: Arquitetura Offline-First com Cache LRU e Auto-Sync](./architecture/ADR-001-offline-first-lru.md)
+- [ADR-002: Isolamento Multi-Usuário com PostgreSQL Row Level Security (RLS)](./architecture/ADR-002-supabase-rls.md)
+- [Schema SQL + Policies RLS Sanitizadas](./architecture/supabase_rls_schema.sql)
+
+> *Walkthrough ao vivo do código-fonte privado, testes Flutter e painel Supabase disponível mediante solicitação em entrevistas técnicas.*
