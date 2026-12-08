@@ -154,31 +154,51 @@ CREATE POLICY "community_scores_public_read"
 
 -- ============================================================================
 -- TRIGGER DE AGREGAÇÃO DE NOTAS DA COMUNIDADE (SECURITY DEFINER)
+-- Recalcula tanto NEW quanto OLD caso um UPDATE altere media_id ou media_type.
 -- ============================================================================
+CREATE OR REPLACE FUNCTION public.recompute_media_community_score_for(
+  p_media_id INTEGER,
+  p_media_type TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.media_community_scores (media_id, media_type, avg_rating, reviews_count, updated_at)
+  SELECT
+    p_media_id,
+    p_media_type,
+    COALESCE(ROUND(AVG(rating)::numeric, 2), 0),
+    COUNT(*),
+    NOW()
+  FROM public.media_reviews
+  WHERE media_id = p_media_id AND media_type = p_media_type
+  ON CONFLICT (media_id, media_type) DO UPDATE
+    SET avg_rating = EXCLUDED.avg_rating,
+        reviews_count = EXCLUDED.reviews_count,
+        updated_at = NOW();
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.recompute_media_community_score()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
-  v_media_id INTEGER := COALESCE(NEW.media_id, OLD.media_id);
-  v_media_type TEXT := COALESCE(NEW.media_type, OLD.media_type);
 BEGIN
-  INSERT INTO public.media_community_scores (media_id, media_type, avg_rating, reviews_count, updated_at)
-  SELECT
-    v_media_id,
-    v_media_type,
-    COALESCE(ROUND(AVG(rating)::numeric, 2), 0),
-    COUNT(*),
-    NOW()
-  FROM public.media_reviews
-  WHERE media_id = v_media_id AND media_type = v_media_type
-  ON CONFLICT (media_id, media_type) DO UPDATE
-    SET avg_rating = EXCLUDED.avg_rating,
-        reviews_count = EXCLUDED.reviews_count,
-        updated_at = NOW();
-
+  IF TG_OP = 'DELETE' THEN
+    PERFORM public.recompute_media_community_score_for(OLD.media_id, OLD.media_type);
+  ELSIF TG_OP = 'INSERT' THEN
+    PERFORM public.recompute_media_community_score_for(NEW.media_id, NEW.media_type);
+  ELSIF TG_OP = 'UPDATE' THEN
+    PERFORM public.recompute_media_community_score_for(NEW.media_id, NEW.media_type);
+    IF OLD.media_id IS DISTINCT FROM NEW.media_id OR OLD.media_type IS DISTINCT FROM NEW.media_type THEN
+      PERFORM public.recompute_media_community_score_for(OLD.media_id, OLD.media_type);
+    END IF;
+  END IF;
   RETURN NULL;
 END;
 $$;
