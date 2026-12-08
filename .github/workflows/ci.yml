@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  postgres-rls-and-triggers:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: anipulse
+          POSTGRES_PASSWORD: anipulse_ci
+          POSTGRES_DB: anipulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anipulse -d anipulse"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run real PostgreSQL RLS & Trigger test suite
+        env:
+          PGPASSWORD: anipulse_ci
+        run: |
+          psql -h 127.0.0.1 -U anipulse -d anipulse -v ON_ERROR_STOP=1 -f tests/test_rls_and_triggers.sql
