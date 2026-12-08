@@ -59,34 +59,89 @@ BEGIN
 
   INSERT INTO public.custom_list_items (list_id, user_id, media_id, media_type, rank_position)
   VALUES (v_list_pub, v_alice, 100, 'ANIME', 1);
+  INSERT INTO public.custom_list_items (list_id, user_id, media_id, media_type, rank_position)
+  VALUES (v_list_priv, v_alice, 200, 'ANIME', 1);
 
   -- Reviews da Alice (media 100, nota 4.0)
   INSERT INTO public.media_reviews (user_id, media_id, media_type, rating, body)
   VALUES (v_alice, 100, 'ANIME', 4.0, 'Excelente direção');
 
-  -- === Como BOB (testes negativos de autorização / anti-IDOR) ===
+  -- === Como BOB (cobertura completa de autorização positiva e negativa nas 6 tabelas) ===
   PERFORM set_config('request.jwt.claim.sub', v_bob::text, true);
 
-  -- Bob NÃO pode ler library_entries da Alice
+  -- 1. Profiles: Bob pode ler perfil público de Alice, mas NÃO pode alterar/excluir
+  SELECT COUNT(*) INTO v_count FROM public.profiles WHERE id = v_alice;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FALHA RLS profiles: Bob deveria ler perfil público da Alice';
+  END IF;
+  UPDATE public.profiles SET username = 'hacked' WHERE id = v_alice;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FALHA RLS profiles: Bob conseguiu alterar perfil da Alice';
+  END IF;
+  DELETE FROM public.profiles WHERE id = v_alice;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FALHA RLS profiles: Bob conseguiu excluir perfil da Alice';
+  END IF;
+
+  -- 2. Library Entries: Bob NÃO pode ler, inserir (como Alice), alterar nem excluir
   SELECT COUNT(*) INTO v_count FROM public.library_entries;
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'FALHA RLS: Bob conseguiu ler % registros de library_entries da Alice', v_count;
   END IF;
-
-  -- Bob NÃO pode alterar library_entries da Alice
+  v_rls_blocked := FALSE;
+  BEGIN
+    INSERT INTO public.library_entries (user_id, media_id, media_type, status)
+    VALUES (v_alice, 777, 'ANIME', 'PLANNING');
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_rls_blocked := TRUE;
+  END;
+  IF NOT v_rls_blocked THEN
+    RAISE EXCEPTION 'FALHA RLS: Bob conseguiu inserir library_entries em nome da Alice';
+  END IF;
   UPDATE public.library_entries SET score = 1.0 WHERE media_id = 100;
   GET DIAGNOSTICS v_count = ROW_COUNT;
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'FALHA RLS: Bob conseguiu atualizar library_entries da Alice';
   END IF;
+  DELETE FROM public.library_entries WHERE media_id = 100;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FALHA RLS: Bob conseguiu excluir library_entries da Alice';
+  END IF;
 
-  -- Bob vê apenas a lista pública da Alice (não a privada)
+  -- 3. Media Reviews: Bob lê review pública da Alice, mas NÃO pode editar nem excluir
+  SELECT COUNT(*) INTO v_count FROM public.media_reviews WHERE user_id = v_alice;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FALHA RLS media_reviews: Bob deveria ler review pública da Alice';
+  END IF;
+  UPDATE public.media_reviews SET rating = 1.0 WHERE user_id = v_alice;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FALHA RLS media_reviews: Bob conseguiu alterar review da Alice';
+  END IF;
+  DELETE FROM public.media_reviews WHERE user_id = v_alice;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FALHA RLS media_reviews: Bob conseguiu excluir review da Alice';
+  END IF;
+
+  -- 4 & 5. Custom Lists + Items: Bob vê apenas lista/item públicos; não altera lista nem insere item na lista da Alice
   SELECT COUNT(*) INTO v_count FROM public.custom_lists;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'FALHA RLS: Bob deveria ver 1 lista pública, mas viu %', v_count;
   END IF;
-
-  -- Bob NÃO pode inserir item na lista da Alice (violação de policy WITH CHECK)
+  SELECT COUNT(*) INTO v_count FROM public.custom_list_items;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FALHA RLS: Bob deveria ver 1 item público (e ocultar item privado), mas viu %', v_count;
+  END IF;
+  UPDATE public.custom_lists SET title = 'Hacked' WHERE id = v_list_pub;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FALHA RLS custom_lists: Bob conseguiu alterar lista da Alice';
+  END IF;
+  v_rls_blocked := FALSE;
   BEGIN
     INSERT INTO public.custom_list_items (list_id, user_id, media_id, media_type, rank_position)
     VALUES (v_list_pub, v_bob, 999, 'ANIME', 2);
@@ -97,7 +152,7 @@ BEGIN
     RAISE EXCEPTION 'FALHA RLS: Bob conseguiu inserir item na lista da Alice';
   END IF;
 
-  -- Bob NÃO pode escrever diretamente em media_community_scores
+  -- 6. Community Scores: Bob NÃO pode inserir, atualizar nem excluir diretamente
   v_rls_blocked := FALSE;
   BEGIN
     INSERT INTO public.media_community_scores (media_id, media_type, avg_rating, reviews_count)
@@ -107,6 +162,11 @@ BEGIN
   END;
   IF NOT v_rls_blocked THEN
     RAISE EXCEPTION 'FALHA RLS: cliente conseguiu escrever diretamente em media_community_scores';
+  END IF;
+  UPDATE public.media_community_scores SET avg_rating = 1.0 WHERE media_id = 100;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FALHA RLS: cliente conseguiu atualizar diretamente media_community_scores';
   END IF;
 
   -- === Teste do Trigger de Agregação (INSERT, UPDATE mudando media_id, DELETE) ===
