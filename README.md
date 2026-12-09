@@ -27,6 +27,16 @@
 
 ---
 
+## Case em 5 frases
+
+1. **Problema:** Trackers tradicionais de anime têm visual de planilha, falham offline e ignoram o protagonismo da dublagem brasileira (`PT-BR`).
+2. **Solução:** Construí o **AniPulse** em Flutter 3.29 + Supabase (Android/Web) com experiência inspirada no Letterboxd, perfil dedicado de dubladores PT-BR, Diário cronológico e *AniPulse Wrapped*.
+3. **Decisão-chave:** Implementei cache LRU offline-first (até 80 páginas) com sincronização automática ao voltar a rede e isolamento multi-usuário no banco via PostgreSQL RLS — documentados em [ADR-001](./architecture/ADR-001-offline-first-lru.md) e [ADR-002](./architecture/ADR-002-supabase-rls.md).
+4. **Prova real de qualidade:** Build release enxuto de **11,9 MB** (R8 + Split ABI), 11 testes automatizados (`flutter test`), testes SQL de RLS/triggers e CI ativo no GitHub Actions.
+5. **Próximo passo natural:** Publicação contínua na Play Store com recomendações colaborativas baseadas no histórico do diário.
+
+---
+
 ## Visão Geral
 
 A maioria dos trackers populares de anime (como *MyAnimeList* e clientes de *AniList*) enfrenta as mesmas reclamações na Google Play Store Brasil: interface estilo planilha, textos inteiros em inglês, zero destaque para a **dublagem brasileira (PT-BR)**, confusão na ordem de temporadas/filmes e falha ao abrir páginas sem internet.
