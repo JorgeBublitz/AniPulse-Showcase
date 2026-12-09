@@ -52,6 +52,10 @@ O **AniPulse** nasceu para unir a experiência cinematográfica e viciante do **
 
 ## Demonstração Visual
 
+<p align="center">
+  <img src="assets/demo.gif" alt="Walkthrough do AniPulse — Home, Dubladores PT-BR, Wrapped e Offline-First" width="85%" />
+</p>
+
 <div align="center">
 <table>
   <tr>
