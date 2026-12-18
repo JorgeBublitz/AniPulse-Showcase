@@ -24,6 +24,8 @@
 
 > [!NOTE]
 > Este repositório público reúne a documentação de produto, visão arquitetural, capturas de tela reais e evolução do **AniPulse** — aplicativo mobile (Android) e Web desenvolvido em **Flutter + Supabase**, otimizado com APK Release de **11,9 MB** (R8 Minify + Shrink Resources + Split ABI `arm64-v8a`).
+>
+> **Status atual:** o código-fonte permanece em repositório privado e o projeto Supabase de demonstração está pausado no momento (sem demo pública clicável por ora); walkthrough ao vivo disponível em entrevistas.
 
 ---
 
